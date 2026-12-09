@@ -383,16 +383,17 @@ static int put_ei_socket_info(int fd, int dist_version, char* cookie, ei_cnode *
 	}
     }
     if (ei_n_sockets == ei_sz_sockets) {
-	ei_sz_sockets += 5;
-	ei_sockets = realloc(ei_sockets,
-			     sizeof(ei_sockets[0])*ei_sz_sockets);
-	if (ei_sockets == NULL) {
-	    ei_sz_sockets = ei_n_sockets = 0;
+        int new_ei_sz_sockets = ei_sz_sockets + 5;
+        ei_socket_info *tmp =
+            realloc(ei_sockets, sizeof(ei_sockets[0]) * new_ei_sz_sockets);
+        if (tmp == NULL) {
 #ifdef _REENTRANT
 	    ei_mutex_unlock(ei_sockets_lock);
 #endif /* _REENTRANT */
 	    return -1;
 	}
+        ei_sockets = tmp;
+        ei_sz_sockets = new_ei_sz_sockets;
     }
     ei_sockets[ei_n_sockets].socket = fd;
     ei_sockets[ei_n_sockets].dist_version = dist_version;
