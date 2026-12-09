@@ -364,23 +364,35 @@ static int put_ei_socket_info(int fd, int dist_version, char* cookie, ei_cnode *
     ei_mutex_lock(ei_sockets_lock, 0);
 #endif /* _REENTRANT */
     for (i = 0; i < ei_n_sockets; ++i) {
-	if (ei_sockets[i].socket == fd) {
-	    if (dist_version == -1) {
-                memmove(&ei_sockets[i], &ei_sockets[i+1],
-			sizeof(ei_sockets[0])*(ei_n_sockets-i-1));
-	    } else {
-		ei_sockets[i].dist_version = dist_version;
-		/* Copy the content, see ei_socket_info */
-                ei_sockets[i].cbs = cbs;
-                ei_sockets[i].ctx = ctx;
-		ei_sockets[i].cnode = *ec;
-		strcpy(ei_sockets[i].cookie, cookie);
-	    }
-#ifdef _REENTRANT
-	    ei_mutex_unlock(ei_sockets_lock);
-#endif /* _REENTRANT */
-	    return 0;
+        if (ei_sockets[i].socket != fd) {
+            continue;
+        }
+        if (dist_version == -1) {
+            memmove(&ei_sockets[i], &ei_sockets[i + 1],
+                    sizeof(ei_sockets[0]) * (ei_n_sockets - i - 1));
+            ei_n_sockets--;
+            ei_sockets[ei_n_sockets].socket = -1;
+            ei_sockets[ei_n_sockets].cbs = NULL;
+            ei_sockets[ei_n_sockets].ctx = NULL;
+	} else {
+	    ei_sockets[i].dist_version = dist_version;
+	    /* Copy the content, see ei_socket_info */
+            ei_sockets[i].cbs = cbs;
+            ei_sockets[i].ctx = ctx;
+	    ei_sockets[i].cnode = *ec;
+	    strcpy(ei_sockets[i].cookie, cookie);
 	}
+#ifdef _REENTRANT
+	ei_mutex_unlock(ei_sockets_lock);
+#endif /* _REENTRANT */
+	return 0;
+    }
+    /* tried to remove a non-existent fd */
+    if (dist_version == -1) {
+#ifdef _REENTRANT
+        ei_mutex_unlock(ei_sockets_lock);
+#endif
+        return -1;
     }
     if (ei_n_sockets == ei_sz_sockets) {
         int new_ei_sz_sockets = ei_sz_sockets + 5;
